@@ -1,0 +1,509 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Fechador de fotos</title>
+<script src="config.js"></script>
+<script src="msal-browser.min.js"></script>
+<script src="logic.js"></script>
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#1f4e79">
+<style>
+/* VOICE: herramienta de campo, directa, en español simple.
+   IDEA: la tira de contacto de un reporte fotográfico, cada foto con su sello.
+   PICTURE: las propias fotos con el sello dibujado en vivo.
+   COLOUR and TYPE: azul Altavista #1f4e79 + blanco, amarillo solo para "revisar"; Segoe UI/Arial.
+   LAYOUT: una columna para el celular: elegir, revisar tarjetas, guardar. */
+:root{color-scheme:light dark;--bg:light-dark(#f4f6f9,#0e1620);--card:light-dark(#fff,#18222e);--ink:light-dark(#111827,#e8edf3);--mute:light-dark(#5b6472,#9aa6b4);--line:light-dark(#d6dbe2,#2a3644);--azul:#1f4e79;--azul2:light-dark(#2e75b6,#5aa0e0);--amar:light-dark(#fde68a,#5c4a0c);--verde:light-dark(#15803d,#4ade80);--rojo:light-dark(#b91c1c,#f87171)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Segoe UI",Roboto,Arial,sans-serif;overflow-x:clip}
+header{background:var(--azul);color:#fff;padding:16px max(4vw,16px) 18px}
+header h1{margin:0;font-size:24px;line-height:1.1}
+header p{margin:4px 0 0;opacity:.85;font-size:14px}
+main{max-width:760px;margin:0 auto;padding:14px max(4vw,12px) 120px}
+.box{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px;margin-bottom:12px}
+.pick{display:flex;align-items:center;justify-content:center;gap:10px;min-height:64px;border-radius:12px;background:var(--azul2);color:#fff;font-size:18px;font-weight:600;cursor:pointer;text-align:center;padding:12px}
+.pick input{display:none}
+label.f{display:block;font-size:14px;color:var(--mute);margin:8px 0 2px}
+input[type=text],input[type=date]{font:inherit;font-size:16px;width:100%;padding:10px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--ink);min-height:44px}
+button{font:inherit;font-size:15px;min-height:44px;padding:8px 14px;border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer}
+button.prim{background:var(--azul2);border-color:var(--azul2);color:#fff;font-weight:600}
+button:disabled{opacity:.5}
+button:focus-visible,input:focus-visible,.pick:focus-within{outline:3px solid #f59e0b;outline-offset:2px}
+.row2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
+.ruta{font-size:13px;color:var(--mute);margin-top:8px;word-break:break-word}
+.ruta b{color:var(--ink)}
+.list{display:grid;gap:12px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;overflow:hidden}
+.card.rev{border:2px solid #f59e0b}
+.card canvas{display:block;width:100%;height:auto;background:#000}
+.ci{padding:10px 12px;display:grid;gap:8px}
+.nm{font-size:13px;color:var(--mute);word-break:break-all}
+.dl{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.dl input{flex:1 1 150px;width:auto}
+.src{font-size:13px;padding:3px 8px;border-radius:6px;background:var(--bg)}
+.card.rev .src{background:var(--amar);color:var(--ink);font-weight:600}
+.tg{display:flex;gap:8px;flex-wrap:wrap}
+.tg button{flex:1 1 120px}
+.tg button.on{background:var(--azul);color:#fff;border-color:var(--azul)}
+.warn{font-size:14px;padding:8px 10px;border-radius:8px;background:var(--amar)}
+.ok{color:var(--verde);font-weight:600}
+.bad{color:var(--rojo);font-weight:600}
+.bar{position:fixed;left:0;right:0;bottom:0;background:var(--card);border-top:1px solid var(--line);padding:10px max(4vw,12px) calc(10px + env(safe-area-inset-bottom));display:none;z-index:5}
+.bar.on{display:block}
+.bar .in{max-width:760px;margin:0 auto;display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.bar .cnt{font-size:14px;color:var(--mute);flex:1 1 100%}
+.bar button{flex:1 1 140px}
+.help{font-size:15px}
+.help ol{padding-left:20px;margin:6px 0}
+.help summary{font-weight:600;cursor:pointer;min-height:32px}
+#msg{white-space:pre-line}
+.empty{text-align:center;color:var(--mute);padding:20px 8px}
+.tabs{display:flex;gap:8px;margin-bottom:12px}.tabs button{flex:1;font-weight:600}.tabs button.on{background:var(--azul);color:#fff;border-color:var(--azul)}
+.pick.sec{background:var(--card);color:var(--ink);border:1px solid var(--line)}
+.gpsbox{font-size:14px;padding:10px 14px}
+.thumbs{display:flex;gap:8px;overflow-x:auto;margin:12px 0 4px}
+.thumbs .th{position:relative;flex:0 0 auto}
+.thumbs canvas{height:110px;width:auto;border-radius:8px;display:block;background:#000}
+.thumbs .th button{position:absolute;top:4px;right:4px;min-height:32px;padding:2px 9px;background:rgba(0,0,0,.6);color:#fff;border:0}
+.thumbs .th .nf{position:absolute;left:4px;bottom:4px;font-size:12px;background:rgba(0,0,0,.6);color:#fff;padding:1px 6px;border-radius:4px}
+.sug{display:grid;gap:8px}
+.sug button{display:flex;align-items:center;gap:10px;text-align:left;padding:6px 10px}
+.sug button.on{background:var(--azul);color:#fff;border-color:var(--azul)}
+.sug img{width:64px;height:48px;object-fit:cover;border-radius:6px;background:var(--bg);flex:0 0 auto}
+.sug .d{font-size:13px;opacity:.8}
+.qg{border-top:1px solid var(--line);padding:8px 0;display:flex;gap:8px;align-items:center}
+.qg div{flex:1}.qg button{min-height:36px;padding:4px 10px}
+</style>
+</head>
+<body>
+<header>
+  <h1>Fotos Altavista</h1>
+  <p>Altavista OOH · fotos fechadas directo a CLIENTES</p>
+</header>
+<main>
+  <div class="tabs" role="tablist"><button id="tabCalle" role="tab">📍 Modo calle</button><button id="tabFechar" role="tab">🗓 Fechar fotos</button></div>
+  <div class="box" id="acct">
+    <div id="acctTxt">Conectando con tu cuenta de Altavista…</div>
+    <div class="tg" style="margin-top:8px"><button id="login" class="prim" style="display:none">Entrar con mi cuenta de Altavista</button><button id="logout" style="display:none">Salir</button></div>
+    <div id="setup" style="display:none;margin-top:10px">
+      <label class="f" for="link">Pega aquí el enlace de la carpeta CLIENTES (solo la primera vez)</label>
+      <input type="text" id="link" placeholder="https://...sharepoint.com/..." autocomplete="off">
+      <button class="prim" id="linkOk" style="width:100%;margin-top:8px">Usar esta carpeta</button>
+      <p class="ruta">En la app de OneDrive: busca la carpeta CLIENTES, toca ⋯ › Compartir › Copiar vínculo, y pégalo aquí.</p>
+    </div>
+  </div>
+  <div id="modoFechar">
+  <div class="box">
+    <label class="pick" id="pickLbl">＋ Elegir fotos
+      <input type="file" id="files" accept="image/*,.heic,.heif" multiple>
+    </label>
+    <div class="row2" style="margin-top:6px">
+      <div><label class="f" for="cli">Cliente</label><input type="text" id="cli" list="cliList" placeholder="Ej.: ENTEL" autocomplete="off"><datalist id="cliList"></datalist></div>
+      <div><label class="f" for="cod">Código</label><input type="text" id="cod" placeholder="Ej.: TRU-310-A" autocomplete="off"></div>
+    </div>
+    <div class="tg" style="margin-top:10px"><button id="tRep" class="on">Reporte</button><button id="tIns">Instalación</button></div>
+    <div class="ruta" id="ruta"></div>
+  </div>
+  <div class="box" id="allBox" style="display:none">
+    <label class="f" for="allDate" style="margin-top:0">Fecha para todas las fotos</label>
+    <div class="dl"><input type="date" id="allDate"><button id="allSet">Poner a todas</button></div>
+    <button class="prim" id="allToday" style="width:100%;margin-top:8px">Usar fecha de hoy en todas</button>
+  </div>
+
+  <div id="msg" class="box" style="display:none"></div>
+  <div class="list" id="list"><div class="empty">Elige las fotos del día. Puedes elegirlas de la galería o de la app de OneDrive.</div></div>
+
+  <details class="box help" style="margin-top:12px">
+    <summary>Cómo se usa</summary>
+    <ol>
+      <li>Toca <b>Elegir fotos</b> y marca las fotos.</li>
+      <li>Revisa cada foto. La fecha sale de la foto misma (o de su nombre). Si sale en <b>amarillo</b>, revísala: puede ser la fecha en que te la mandaron por WhatsApp. Cámbiala con el calendario, o toca <b>Hoy</b>. Arriba puedes poner una misma fecha a todas o <b>Usar fecha de hoy en todas</b>.</li>
+      <li>Si la foto ya tiene fecha (de la cámara, de Hikvision o nuestra), es un arte o un mapa, toca <b>No fechar</b>.</li>
+      <li>Elige el cliente, escribe el código y toca <b>Subir a OneDrive</b>. Primero verás qué va a pasar; si está bien, confirma. Las fotos se guardan en su carpeta de CLIENTES, usando las carpetas que ya existen. Nunca se reemplaza un archivo.</li>
+    </ol>
+    <p>Las fotos se fechan en tu celular y solo se envían a tu SharePoint. Las fotos originales no se tocan.</p>
+  </details>
+  </div>
+  <div id="modoCalle" style="display:none">
+    <div class="box gpsbox"><span id="gpsTxt">Buscando tu ubicación…</span></div>
+    <div class="box">
+      <div class="tg">
+        <label class="pick" style="flex:2 1 180px">📷 Tomar foto<input type="file" id="cam" accept="image/*" capture="environment"></label>
+        <label class="pick sec" style="flex:1 1 120px">🖼 Galería<input type="file" id="gal" accept="image/*,.heic,.heif" multiple></label>
+      </div>
+      <div id="pt" style="display:none">
+        <div class="thumbs" id="ptFotos"></div>
+        <label class="f">¿Qué elemento es?</label>
+        <div class="sug" id="ptSug"></div>
+        <div class="row2" style="margin-top:6px">
+          <div><label class="f" for="ptCod">Código</label><input type="text" id="ptCod" list="codList" placeholder="Ej.: TRU-310-A" autocomplete="off"><datalist id="codList"></datalist></div>
+          <div><label class="f" for="ptCli">Cliente</label><input type="text" id="ptCli" list="cliList" placeholder="Ej.: ENTEL" autocomplete="off"></div>
+        </div>
+        <div class="row2" style="margin-top:6px">
+          <div><label class="f" for="ptFecha">Fecha del sello</label><input type="date" id="ptFecha"></div>
+          <div><label class="f">Tipo</label><div class="tg"><button id="ptRep" class="on">Reporte</button><button id="ptIns">Instalación</button></div></div>
+        </div>
+        <div class="ruta" id="ptRuta"></div>
+        <div class="tg" style="margin-top:10px"><button id="ptCancel">Descartar</button><button class="prim" id="ptOk" style="flex:2 1 160px">✓ OK, guardar en la cola</button></div>
+      </div>
+    </div>
+    <div class="box" id="colaBox">
+      <b>En espera de subir</b>
+      <div id="cola" class="ruta">Nada todavía. Toma fotos, elige el elemento y toca OK.</div>
+    </div>
+    <div id="msgC" class="box" style="display:none"></div>
+    <details class="box help">
+      <summary>Cómo se usa el Modo calle</summary>
+      <ol>
+        <li>Activa la ubicación del celular. Párate frente al elemento y toca <b>Tomar foto</b> (puedes tomar varias del mismo punto).</li>
+        <li>La app te muestra los elementos más cercanos. Toca el correcto; si no aparece, escribe el código.</li>
+        <li>Revisa el cliente y toca <b>OK</b>. La foto queda fechada y en la cola, guardada en el celular aunque no haya señal.</li>
+        <li>Sigue con el siguiente punto. Al final toca <b>SUBIR TODO</b>: verás a qué carpetas va cada foto y confirmas.</li>
+      </ol>
+      <p>Cada vez que se sube un punto, la app aprende su ubicación para la próxima vez, y la comparte con todos los que usan la app.</p>
+    </details>
+  </div>
+</main>
+<div class="bar" id="barC"><div class="in">
+  <div class="cnt" id="cntC"></div>
+  <button class="prim" id="subirTodo" style="flex:1 1 100%">SUBIR TODO</button>
+</div></div>
+
+<div class="bar" id="bar"><div class="in">
+  <div class="cnt" id="cnt"></div>
+  <button id="clear">Limpiar</button>
+  <button id="saveZip" style="display:none">ZIP</button>
+  <button id="saveAll">Guardar en el celular</button>
+  <button class="prim" id="upload" style="flex:1 1 100%">Subir a OneDrive</button>
+</div></div>
+
+<script>
+{
+const MESES=['ENERO','FEBRERO','MARZO','ABRIL','MAYO','JUNIO','JULIO','AGOSTO','SETIEMBRE','OCTUBRE','NOVIEMBRE','DICIEMBRE'];
+const MARK='ALTAVISTA-FECHADO';
+const $=id=>document.getElementById(id);
+const pad=n=>String(n).padStart(2,'0');
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+let items=[], seq=0, dl=null;
+
+// ---------- registro local de lo ya fechado ----------
+const REG='fechador-registro';
+function regGet(){try{return JSON.parse(localStorage.getItem(REG)||'{}')}catch(e){return {}}}
+function regAdd(keys){try{const r=regGet();const t=Date.now();for(const k of keys)r[k]=t;localStorage.setItem(REG,JSON.stringify(r))}catch(e){}}
+const keyOf=(name,size)=>name+'|'+size;
+
+// ---------- fechas ----------
+function validDate(y,m,d){
+  if(!(y>=2010&&m>=1&&m<=12&&d>=1&&d<=31))return false;
+  const dt=new Date(y,m-1,d);if(dt.getMonth()!==m-1||dt.getDate()!==d)return false;
+  const t=new Date();return dt<=new Date(t.getFullYear(),t.getMonth(),t.getDate()+1);
+}
+function dateFromName(name){
+  const re=/(?:^|[^0-9])(20\d{2})([-_.]?)(\d{2})\2(\d{2})(?![0-9])/g;let m;
+  while((m=re.exec(name))!==null){const y=+m[1],mo=+m[3],d=+m[4];if(validDate(y,mo,d))return {y,m:mo,d};re.lastIndex=m.index+1}
+  m=/^(\d{2})(\d{2})(\d{2})(?=[-_ .]|$)/.exec(name);
+  if(m){const y=2000+ +m[1],mo=+m[2],d=+m[3];if(validDate(y,mo,d))return {y,m:mo,d}}
+  return null;
+}
+const stampText=d=>`${d.d}/${d.m}/${pad(d.y%100)}`;
+const ddmm=d=>pad(d.d)+pad(d.m);
+const iso=d=>`${d.y}-${pad(d.m)}-${pad(d.d)}`;
+const fromIso=s=>{const m=/^(\d{4})-(\d{2})-(\d{2})$/.exec(s||'');return m?{y:+m[1],m:+m[2],d:+m[3]}:null};
+
+// ---------- JPEG: EXIF y marca ----------
+// Devuelve {orientation, dto, exifSeg:[ini,fin], oriPos, marked}
+function scanJpeg(buf){
+  const out={orientation:1,dto:null,exifSeg:null,oriPos:-1,le:false,marked:false};
+  try{
+    const v=new DataView(buf);if(v.byteLength<4||v.getUint16(0)!==0xFFD8)return out;
+    let p=2;
+    while(p+4<=v.byteLength){
+      if(v.getUint8(p)!==0xFF)break;
+      const mk=v.getUint8(p+1);if(mk===0xD9||mk===0xDA)break;
+      const len=v.getUint16(p+2);
+      if(mk===0xFE){let s='';for(let i=p+4;i<Math.min(p+2+len,p+4+40);i++)s+=String.fromCharCode(v.getUint8(i));if(s.indexOf(MARK)===0)out.marked=true}
+      if(mk===0xE1&&!out.exifSeg&&v.getUint32(p+4)===0x45786966&&v.getUint16(p+8)===0){out.exifSeg=[p,p+2+len];readTiff(v,p+10,out)}
+      p+=2+len;
+    }
+  }catch(e){}
+  return out;
+}
+function readTiff(v,t,out){
+  const le=v.getUint16(t)===0x4949;out.le=le;
+  const u16=o=>v.getUint16(o,le),u32=o=>v.getUint32(o,le);
+  if(u16(t+2)!==42)return;
+  const ascii=e=>{const c=u32(e+4),o=c<=4?e+8:t+u32(e+8);let s='';for(let i=0;i<c&&o+i<v.byteLength;i++){const ch=v.getUint8(o+i);if(!ch)break;s+=String.fromCharCode(ch)}return s};
+  const pdt=s=>{const m=/^(\d{4})[:\-](\d{2})[:\-](\d{2})/.exec(s);return m?{y:+m[1],m:+m[2],d:+m[3]}:null};
+  const walk=(off,fn)=>{const p=t+off;if(p+2>v.byteLength)return;const n=u16(p);for(let i=0;i<n;i++){const e=p+2+i*12;if(e+12>v.byteLength)return;fn(u16(e),e)}};
+  let ex=0;
+  walk(u32(t+4),(tag,e)=>{if(tag===0x0112){out.orientation=u16(e+8);out.oriPos=e+8}if(tag===0x8769)ex=u32(e+8)});
+  if(ex){let c=null;walk(ex,(tag,e)=>{if(tag===0x9003)out.dto=pdt(ascii(e));if(tag===0x9004)c=pdt(ascii(e))});if(!out.dto)out.dto=c}
+}
+// Arma el JPG final: SOI + marca + EXIF original (orientación = 1) + resto de la imagen nueva.
+function finishJpeg(newBuf,src){
+  const n=new Uint8Array(newBuf);
+  const com=new TextEncoder().encode(MARK+' '+new Date().toISOString());
+  const comSeg=new Uint8Array(4+com.length);comSeg.set([0xFF,0xFE,(com.length+2)>>8,(com.length+2)&255]);comSeg.set(com,4);
+  let exif=new Uint8Array(0);
+  if(src&&src.info.exifSeg&&src.buf){
+    const [a,b]=src.info.exifSeg;exif=new Uint8Array(src.buf.slice(a,b));
+    if(src.info.oriPos>=0){const dv=new DataView(exif.buffer);dv.setUint16(src.info.oriPos-a,1,src.info.le)}
+  }
+  // quitar APP0/APP1 que trae el canvas
+  let p=2;const dv=new DataView(newBuf);
+  while(p+4<=n.length&&n[p]===0xFF&&(n[p+1]===0xE0||n[p+1]===0xE1))p+=2+dv.getUint16(p+2);
+  const parts=[n.slice(0,2),comSeg];if(exif.length)parts.push(exif);else parts.push(n.slice(2,p));parts.push(n.slice(p));
+  return new Blob(parts,{type:'image/jpeg'});
+}
+
+// ---------- sello (igual que la app de PC: blanca, normal, borde gris suave) ----------
+function drawStamp(ctx,W,H,text){
+  const s=Math.min(W,H),fs=0.055*s; // tamaño de letra = 5,5% del lado corto (igual que la PC)
+  ctx.save();
+  const fam='"Segoe UI",Roboto,Arial,Helvetica,sans-serif';
+  ctx.font=`400 ${fs}px ${fam}`;
+  ctx.textAlign='right';ctx.textBaseline='alphabetic';
+  const x=W-0.06*s,y=H-0.055*s;
+  ctx.lineJoin='round';ctx.lineWidth=Math.max(1,fs*0.06);
+  ctx.strokeStyle='rgba(70,70,70,0.5)';ctx.strokeText(text,x,y);
+  ctx.fillStyle='#fff';ctx.fillText(text,x,y);
+  ctx.restore();
+}
+async function openImg(file,opts){
+  try{return await createImageBitmap(file,Object.assign({imageOrientation:'from-image'},opts||{}))}
+  catch(e){
+    // Respaldo: <img> (algunos celulares no soportan createImageBitmap con opciones)
+    const url=URL.createObjectURL(file);
+    try{const im=new Image();im.src=url;await im.decode();return im}finally{setTimeout(()=>URL.revokeObjectURL(url),1000)}
+  }
+}
+async function makeStamped(it){
+  const img=await openImg(it.file);
+  const W=img.width||img.naturalWidth,H=img.height||img.naturalHeight;
+  const c=document.createElement('canvas');c.width=W;c.height=H;
+  const ctx=c.getContext('2d');ctx.fillStyle='#fff';ctx.fillRect(0,0,W,H);ctx.drawImage(img,0,0);
+  if(img.close)img.close();
+  drawStamp(ctx,W,H,stampText(it.date));
+  const blob=await new Promise(r=>c.toBlob(r,'image/jpeg',0.92));
+  c.width=c.height=0;
+  if(!blob)throw new Error('La foto es demasiado grande para este celular.');
+  return finishJpeg(await blob.arrayBuffer(),it);
+}
+
+// ---------- cargar fotos ----------
+$('files').addEventListener('change',async e=>{
+  const fs=[...e.target.files];e.target.value='';
+  if(!fs.length)return;
+  if(!items.length)$('list').innerHTML='';
+  const reg=regGet();
+  for(const f of fs){
+    const it={id:++seq,file:f,name:f.name||('foto-'+seq+'.jpg'),stamp:true,state:'',why:''};
+    items.push(it);
+    const heic=/\.(heic|heif)$/i.test(it.name)||/hei[cf]/i.test(f.type);
+    it.buf=/jpe?g/i.test(f.type)||/\.jpe?g$/i.test(it.name)?await f.arrayBuffer():null;
+    it.info=it.buf?scanJpeg(it.buf):{orientation:1,dto:null};
+    if(it.info.dto&&validDate(it.info.dto.y,it.info.dto.m,it.info.dto.d)){it.date=it.info.dto;it.src='Fecha de la foto'}
+    else{const n=dateFromName(it.name);
+      if(n){it.date=n;it.src=/whatsapp/i.test(it.name)?'Del nombre (WhatsApp: puede ser la fecha de envío)':'Del nombre del archivo';it.rev=/whatsapp/i.test(it.name)}
+      else{const t=new Date(f.lastModified||Date.now());it.date={y:t.getFullYear(),m:t.getMonth()+1,d:t.getDate()};it.src='No se encontró la fecha: revísala';it.rev=true}}
+    if(it.info.marked||reg[keyOf(it.name,f.size)]){it.stamp=false;it.why='Esta foto ya fue fechada con esta app.'}
+    if(/^(arte|mapa|prueba)/i.test(it.name)){it.stamp=false;it.why='Parece un arte, mapa o prueba de color.'}
+    renderCard(it);
+    try{await drawPreview(it)}catch(err){it.state='bad';it.stamp=false;it.why=heic?'Foto HEIC de iPhone: este celular no la puede abrir. Déjala aparte.':'No se pudo abrir esta imagen.';renderCard(it)}
+  }
+  update();
+});
+
+function renderCard(it){
+  let el=$('c'+it.id);
+  const fresh=!el;
+  if(fresh){el=document.createElement('div');el.id='c'+it.id;el.className='card';el.innerHTML='<canvas width="600" height="450"></canvas><div class="ci"></div>';$('list').appendChild(el)}
+  el.classList.toggle('rev',!!it.rev&&it.stamp);
+  const ci=el.querySelector('.ci');
+  ci.innerHTML=`<div class="nm">${esc(it.name)}</div>
+  ${it.why?`<div class="warn">${esc(it.why)}</div>`:''}
+  ${it.state!=='bad'?`<div class="dl"><input type="date" value="${iso(it.date)}" aria-label="Fecha de la foto"><button data-a="hoy">Hoy</button><span class="src">${esc(it.src)}</span></div>
+  <div class="tg"><button data-a="si" class="${it.stamp?'on':''}">Fechar ${esc(stampText(it.date))}</button><button data-a="no" class="${it.stamp?'':'on'}">No fechar</button><button data-a="one">Guardar esta</button></div>`:''}
+  <div class="st"></div>`;
+  const di=ci.querySelector('input[type=date]');
+  if(di)di.addEventListener('change',()=>{const d=fromIso(di.value);if(d)setDate(it,d,'Elegida a mano')});
+  ci.querySelectorAll('button').forEach(b=>b.addEventListener('click',()=>{
+    if(b.dataset.a==='si'){it.stamp=true;renderCard(it);drawPreview(it);update()}
+    if(b.dataset.a==='no'){it.stamp=false;renderCard(it);drawPreview(it);update()}
+    if(b.dataset.a==='one')saveOne(it,b);
+    if(b.dataset.a==='hoy')setDate(it,today(),'Fecha de hoy');
+  }));
+  if(it.state==='ok')ci.querySelector('.st').innerHTML='<span class="ok">✓ Guardada</span>';
+}
+async function drawPreview(it){
+  const cv=$('c'+it.id).querySelector('canvas');
+  if(!it.thumb)it.thumb=await openImg(it.file,{resizeWidth:900,resizeQuality:'medium'});
+  const im=it.thumb,W0=im.width||im.naturalWidth,H0=im.height||im.naturalHeight;
+  const sc=Math.min(1,900/Math.max(W0,H0));
+  cv.width=Math.round(W0*sc);cv.height=Math.round(H0*sc);
+  const ctx=cv.getContext('2d');ctx.drawImage(im,0,0,cv.width,cv.height);
+  if(it.stamp)drawStamp(ctx,cv.width,cv.height,stampText(it.date));
+}
+
+function today(){const t=new Date();return {y:t.getFullYear(),m:t.getMonth()+1,d:t.getDate()}}
+function setDate(it,d,src){it.date=d;it.rev=false;it.src=src;it.state=it.state==='ok'?'':it.state;renderCard(it);drawPreview(it).catch(()=>{});update()}
+function setAll(d,src){items.filter(i=>i.state!=='bad').forEach(i=>setDate(i,d,src))}
+$('allDate').value=iso(today());
+$('allSet').addEventListener('click',()=>{const d=fromIso($('allDate').value);if(d)setAll(d,'Elegida a mano')});
+$('allToday').addEventListener('click',()=>{$('allDate').value=iso(today());setAll(today(),'Fecha de hoy')});
+// ---------- ruta sugerida ----------
+function cleanCode(s){return s.normalize('NFD').replace(/[̀-ͯ]/g,'').toUpperCase().replace(/\s+/g,'-').replace(/[^A-Z0-9-]/g,'').replace(/-+/g,'-').replace(/^-|-$/g,'')}
+function cleanCli(s){return s.toUpperCase().replace(/[<>:"/\\|?*]/g,' ').replace(/\s+/g,' ').trim()}
+function update(){
+  const ok=items.filter(i=>i.state!=='bad');
+  const n=ok.filter(i=>i.stamp).length;
+  $('bar').classList.toggle('on',items.length>0);
+  $('allBox').style.display=items.length?'block':'none';
+  $('cnt').textContent=`${items.length} foto(s) · ${n} se fecharán · ${ok.length-n} se guardan tal cual`+(items.length-ok.length?` · ${items.length-ok.length} no se pueden abrir`:'');
+  const cli=cleanCli($('cli').value),cod=cleanCode($('cod').value);
+  const days=[...new Set(ok.map(i=>iso(i.date)))].sort();
+  if(!cli&&!cod){$('ruta').innerHTML='Elige el cliente y escribe el código para saber a qué carpeta van.';return}
+  let w='';
+  if(/^TOTTUS$/.test(cli))w='El nombre correcto es "HIPERMERCADOS TOTTUS". ';
+  if(/^DONOFRIO$/.test(cli))w='El nombre correcto es "D\'ONOFRIO" (va dentro de NESTLÉ). ';
+  if(/^CULQUI$/.test(cli))w='El nombre correcto es "CULQI". ';
+  if(/^(JUEVES DE ENTEL|ENTEL .+)$/.test(cli))w='Las campañas de ENTEL van dentro de ENTEL. ';
+  const ruta=d=>window.__tipo==='instalacion'?`CLIENTES \\ ${cli||'CLIENTE'} \\ ${d.m}. ${MESES[d.m-1]} \\ REPORTE FOTOGRAFICO \\ INSTALACIONES \\ ${cod||'CÓDIGO'}`:`CLIENTES \\ ${cli||'CLIENTE'} \\ ${d.m}. ${MESES[d.m-1]} \\ REPORTE FOTOGRAFICO \\ ${ddmm(d)} - ${cod||'CÓDIGO'}`;
+  $('ruta').innerHTML=(w?`<span class="bad">${esc(w)}</span><br>`:'')+(days.length?'Van en:<br>'+days.map(s=>'<b>'+esc(ruta(fromIso(s)))+'</b>').join('<br>'):'Van en: <b>'+esc(ruta({d:new Date().getDate(),m:new Date().getMonth()+1,y:2026}))+'</b>');
+}
+$('cli').addEventListener('input',update);$('cod').addEventListener('input',update);
+try{$('cli').value=localStorage.getItem('fechador-cli')||'';$('cod').value=localStorage.getItem('fechador-cod')||''}catch(e){}
+$('cli').addEventListener('change',()=>{try{localStorage.setItem('fechador-cli',$('cli').value)}catch(e){}});
+$('cod').addEventListener('change',()=>{try{localStorage.setItem('fechador-cod',$('cod').value)}catch(e){}});
+update();
+
+// ---------- guardar ----------
+function outName(it){return it.stamp?it.name.replace(/\.(png|heic|heif|webp)$/i,'.jpg').replace(/^(?!.*\.jpe?g$)(.*)$/i,'$1.jpg'):it.name}
+async function blobFor(it){return it.stamp?await makeStamped(it):it.file}
+function show(t,cls){const m=$('msg');m.style.display='block';m.className='box '+(cls||'');m.textContent=t;m.scrollIntoView({behavior:'smooth',block:'nearest'})}
+function errText(e){
+  const c=e&&e.code;
+  if(c==='declined')return 'No se guardó (cancelaste).';
+  if(c==='unavailable')return 'Guardar no está disponible aquí. Abre este enlace en Chrome o Safari.';
+  if(c==='host_unavailable')return 'La app de Claude de este celular no puede guardar archivos. Abre este enlace en Chrome o Safari.';
+  if(c==='rate_limited')return 'Espera unos segundos y vuelve a tocar.';
+  return 'No se pudo guardar: '+((e&&e.message)||e);
+}
+async function saveOne(it,btn){
+  if(!dl){show('Guardar no está disponible aquí. Abre este enlace en Chrome o Safari.','bad');return}
+  btn.disabled=true;
+  try{
+    const b=await blobFor(it);
+    await dl.save({filename:outName(it),data:b});
+    it.state='ok';if(it.stamp)regAdd([keyOf(outName(it),b.size)]);renderCard(it);
+  }catch(e){show(errText(e),'bad')}
+  btn.disabled=false;
+}
+// ZIP sin compresión (las fotos JPG ya vienen comprimidas)
+const CRC=(()=>{const t=new Uint32Array(256);for(let n=0;n<256;n++){let c=n;for(let k=0;k<8;k++)c=c&1?0xEDB88320^(c>>>1):c>>>1;t[n]=c>>>0}return t})();
+function crc32(u){let c=0xFFFFFFFF;for(let i=0;i<u.length;i++)c=CRC[(c^u[i])&255]^(c>>>8);return (c^0xFFFFFFFF)>>>0}
+function makeZip(files){
+  const parts=[],cen=[];let off=0;const now=new Date();
+  const dt=((now.getHours()<<11)|(now.getMinutes()<<5)|(now.getSeconds()>>1)),dd=(((now.getFullYear()-1980)<<9)|((now.getMonth()+1)<<5)|now.getDate());
+  for(const f of files){
+    const nm=new TextEncoder().encode(f.name),crc=crc32(f.data),sz=f.data.length;
+    const h=new DataView(new ArrayBuffer(30));
+    h.setUint32(0,0x04034b50,true);h.setUint16(4,20,true);h.setUint16(6,0x0800,true);h.setUint16(8,0,true);h.setUint16(10,dt,true);h.setUint16(12,dd,true);
+    h.setUint32(14,crc,true);h.setUint32(18,sz,true);h.setUint32(22,sz,true);h.setUint16(26,nm.length,true);h.setUint16(28,0,true);
+    parts.push(new Uint8Array(h.buffer),nm,f.data);
+    const c=new DataView(new ArrayBuffer(46));
+    c.setUint32(0,0x02014b50,true);c.setUint16(4,20,true);c.setUint16(6,20,true);c.setUint16(8,0x0800,true);c.setUint16(10,0,true);c.setUint16(12,dt,true);c.setUint16(14,dd,true);
+    c.setUint32(16,crc,true);c.setUint32(20,sz,true);c.setUint32(24,sz,true);c.setUint16(28,nm.length,true);c.setUint32(42,off,true);
+    cen.push(new Uint8Array(c.buffer),nm);
+    off+=30+nm.length+sz;
+  }
+  const cs=cen.reduce((a,b)=>a+b.length,0);
+  const e=new DataView(new ArrayBuffer(22));
+  e.setUint32(0,0x06054b50,true);e.setUint16(8,files.length,true);e.setUint16(10,files.length,true);e.setUint32(12,cs,true);e.setUint32(16,off,true);
+  return new Blob([...parts,...cen,new Uint8Array(e.buffer)],{type:'application/zip'});
+}
+async function prepare(list,btn){
+  const files=[],used=new Set();let i=0;
+  for(const it of list){
+    btn.textContent=`Preparando ${++i} de ${list.length}…`;
+    const b=await blobFor(it);let nm=outName(it);
+    while(used.has(nm.toLowerCase()))nm=nm.replace(/(\.\w+)$/,' (2)$1');
+    used.add(nm.toLowerCase());
+    files.push({it,name:nm,blob:b});
+  }
+  return files;
+}
+function rutasTexto(list){
+  const cli=cleanCli($('cli').value),cod=cleanCode($('cod').value);
+  if(!cli&&!cod)return '';
+  const days=[...new Set(list.map(x=>iso(x.date)))].sort().map(fromIso);
+  return '\n\nDéjalas en OneDrive en:\n'+days.map(d=>`CLIENTES \\ ${cli||'CLIENTE'} \\ ${d.m}. ${MESES[d.m-1]} \\ REPORTE FOTOGRAFICO \\ ${ddmm(d)} - ${cod||'CÓDIGO'}`).join('\n');
+}
+function markDone(files){regAdd(files.filter(f=>f.it.stamp).map(f=>keyOf(f.name,f.blob.size)));files.forEach(f=>{f.it.state='ok';renderCard(f.it)})}
+const wait=ms=>new Promise(r=>setTimeout(r,ms));
+// 1) Compartir (menú del celular → OneDrive), si el navegador lo permite aquí.
+async function tryShare(files,btn){
+  if(!navigator.share||!navigator.canShare)return false;
+  const fl=files.map(f=>new File([f.blob],f.name,{type:'image/jpeg'}));
+  try{if(!navigator.canShare({files:fl.slice(0,1)}))return false}catch(e){return false}
+  for(let k=0;k<fl.length;k+=10){
+    btn.textContent=`Compartiendo ${Math.min(k+10,fl.length)} de ${fl.length}…`;
+    try{await navigator.share({files:fl.slice(k,k+10)})}
+    catch(e){if(e&&e.name==='AbortError'){if(k===0)throw {code:'declined'};markDone(files.slice(0,k));throw {code:'declined'}}if(k===0)return false;throw e}
+  }
+  return true;
+}
+// 2) Guardar cada foto como JPG suelto (sin ZIP).
+async function saveEach(files,btn){
+  let n=0;
+  for(const f of files){
+    btn.textContent=`Guardando ${n+1} de ${files.length}…`;
+    let tries=0;
+    for(;;){
+      try{await dl.save({filename:f.name,data:f.blob});break}
+      catch(e){if(e&&e.code==='rate_limited'&&tries++<20){await wait(2000);continue}e.saved=n;throw e}
+    }
+    markDone([f]);n++;
+    if(n<files.length)await wait(1500); // pausa para que el celular no bloquee descargas seguidas
+  }
+}
+async function runSave(mode){
+  const list=items.filter(i=>i.state!=='bad');if(!list.length)return;
+  const btn=mode==='zip'?$('saveZip'):$('saveAll'),label=btn.textContent;
+  $('saveAll').disabled=$('saveZip').disabled=true;
+  try{
+    const files=await prepare(list,btn);
+    if(mode==='zip'){
+      if(!dl)throw {code:'unavailable'};
+      const days=[...new Set(list.map(x=>ddmm(x.date)))],cod=cleanCode($('cod').value);
+      const zipName=(days.length===1?days[0]:'FOTOS '+days.join('-')).slice(0,60)+(cod?' - '+cod:'')+'.zip';
+      const zf=[];for(const f of files)zf.push({name:f.name,data:new Uint8Array(await f.blob.arrayBuffer())});
+      btn.textContent='Guardando…';
+      await dl.save({filename:zipName,data:makeZip(zf)});markDone(files);
+      show(`✓ Listo: "${zipName}" con ${files.length} foto(s).`+rutasTexto(list),'ok');
+    }else if(await tryShare(files,btn)){
+      markDone(files);show(`✓ Compartidas ${files.length} foto(s).`+rutasTexto(list),'ok');
+    }else{
+      if(!dl)throw {code:'unavailable'};
+      await saveEach(files,btn);
+      show(`✓ Se enviaron ${files.length} foto(s) a Descargas, una por una. Cada foto guardada muestra ✓ Guardada.\nSi en Descargas ves menos, el celular bloqueó algunas: usa «Todas en un ZIP».\nEn la app de OneDrive: entra a la carpeta, toca ＋ › Subir y márcalas.`+rutasTexto(list),'ok');
+    }
+  }catch(e){show((e&&e.saved?`Se guardaron ${e.saved} foto(s). `:'')+errText(e),'bad')}
+  $('saveAll').disabled=$('saveZip').disabled=false;btn.textContent=label;
+}
+$('saveAll').addEventListener('click',()=>runSave('each'));
+$('saveZip').addEventListener('click',()=>runSave('zip'));
+$('clear').addEventListener('click',()=>{items.forEach(i=>{if(i.thumb&&i.thumb.close)i.thumb.close()});items=[];$('list').innerHTML='<div class="empty">Elige las fotos del día.</div>';$('msg').style.display='none';update()});
+
+// capacidad de descarga de la plataforma
+dl={save:async({filename,data})=>{const u=URL.createObjectURL(data instanceof Blob?data:new Blob([data]));const a=document.createElement('a');a.href=u;a.download=filename;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),60000);await wait(400);return {status:'saved'}}};
+window.__t={makeStamped,stampText,drawStamp,dateFromName,scanJpeg,finishJpeg,makeZip,items:()=>items,prepare,markDone,show,renderCard,cleanCli,cleanCode,update,errText};
+}
+</script>
+<script src="graph.js"></script>
+<script src="calle.js"></script>
+</body>
+</html>
