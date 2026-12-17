@@ -1,0 +1,1 @@
+# fechador-fotos
