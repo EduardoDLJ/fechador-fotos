@@ -58,7 +58,26 @@ async function init() {
   refreshButtons();
   if (!account) { acct('Entra con tu cuenta de Altavista para subir las fotos directo a CLIENTES.'); return; }
   acct('Conectado como <b>' + esc(account.username) + '</b>' + (root ? ' · CLIENTES listo' : ''));
+  if (!root) await findClientes();
   if (root) loadClients().catch(e => acct('<span class="bad">No pude leer CLIENTES: ' + esc(e.message) + '</span>'));
+}
+// Busca sola la carpeta OPERACIONES\CLIENTES en SharePoint, para no tener que pegar el enlace.
+async function findClientes() {
+  acct('Conectado como <b>' + esc(account.username) + '</b> · buscando la carpeta CLIENTES…');
+  try {
+    const j = await g('POST', '/search/query', { requests: [{ entityTypes: ['driveItem'], query: { queryString: 'CLIENTES' }, from: 0, size: 50 }] });
+    const hits = [];
+    for (const c of (j.value || [])) for (const h of (c.hitsContainers || [])) for (const x of (h.hits || [])) hits.push(x.resource || {});
+    const ok = hits.filter(r => r.folder && L.compact(r.name || '') === 'CLIENTES' && r.parentReference && r.parentReference.driveId &&
+      /\/OPERACIONES\/CLIENTES\/?$/i.test(decodeURIComponent(r.webUrl || '')));
+    if (ok.length === 1) {
+      const r = ok[0];
+      root = { drive: r.parentReference.driveId, id: r.id, name: r.name, auto: true };
+      LS.set('clientes', root);
+    }
+  } catch (e) { /* si falla, se pide el enlace como antes */ }
+  refreshButtons();
+  acct('Conectado como <b>' + esc(account.username) + '</b>' + (root ? ' · CLIENTES listo' : ''));
 }
 $('login').onclick = () => msal.loginRedirect({ scopes: SCOPES, prompt: 'select_account' });
 $('logout').onclick = () => msal.logoutRedirect({ account });
