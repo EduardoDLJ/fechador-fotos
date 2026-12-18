@@ -3,41 +3,44 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Fechador de fotos</title>
+<title>Fotos Altavista</title>
 <script src="config.js"></script>
 <script src="msal-browser.min.js"></script>
 <script src="logic.js"></script>
 <link rel="manifest" href="manifest.json">
-<meta name="theme-color" content="#1f4e79">
+<meta name="theme-color" content="#030304">
+<link rel="icon" href="icono-192.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
 <style>
 /* VOICE: herramienta de campo, directa, en español simple.
    IDEA: la tira de contacto de un reporte fotográfico, cada foto con su sello.
    PICTURE: las propias fotos con el sello dibujado en vivo.
-   COLOUR and TYPE: azul Altavista #1f4e79 + blanco, amarillo solo para "revisar"; Segoe UI/Arial.
+   COLOUR and TYPE: marca Altavista: negro #030304 + dorado #FDC324 del logo; naranja solo para "revisar"; Segoe UI/Arial.
    LAYOUT: una columna para el celular: elegir, revisar tarjetas, guardar. */
-:root{color-scheme:light dark;--bg:light-dark(#f4f6f9,#0e1620);--card:light-dark(#fff,#18222e);--ink:light-dark(#111827,#e8edf3);--mute:light-dark(#5b6472,#9aa6b4);--line:light-dark(#d6dbe2,#2a3644);--azul:#1f4e79;--azul2:light-dark(#2e75b6,#5aa0e0);--amar:light-dark(#fde68a,#5c4a0c);--verde:light-dark(#15803d,#4ade80);--rojo:light-dark(#b91c1c,#f87171)}
+:root{color-scheme:light dark;--bg:light-dark(#f5f4f0,#0b0b0c);--card:light-dark(#fff,#18181a);--ink:light-dark(#111,#f3f3f3);--mute:light-dark(#5f5b52,#a3a3a3);--line:light-dark(#dedad0,#2e2e31);--negro:#030304;--oro:#FDC324;--on:light-dark(#030304,#FDC324);--onon:light-dark(#FDC324,#111);--rev:light-dark(#ea580c,#fb923c);--amar:light-dark(#fed7aa,#5a2e0c);--verde:light-dark(#15803d,#4ade80);--rojo:light-dark(#b91c1c,#f87171)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Segoe UI",Roboto,Arial,sans-serif;overflow-x:clip}
-header{background:var(--azul);color:#fff;padding:16px max(4vw,16px) 18px}
-header h1{margin:0;font-size:24px;line-height:1.1}
-header p{margin:4px 0 0;opacity:.85;font-size:14px}
+header{background:var(--negro);color:#fff;padding:14px max(4vw,16px) 14px;border-bottom:4px solid var(--oro)}
+header h1{margin:0;line-height:0}
+header .logo{height:38px;width:auto;display:block}
+header p{margin:6px 0 0;color:var(--oro);font-size:14px}
 main{max-width:760px;margin:0 auto;padding:14px max(4vw,12px) 120px}
 .box{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px;margin-bottom:12px}
-.pick{display:flex;align-items:center;justify-content:center;gap:10px;min-height:64px;border-radius:12px;background:var(--azul2);color:#fff;font-size:18px;font-weight:600;cursor:pointer;text-align:center;padding:12px}
+.pick{display:flex;align-items:center;justify-content:center;gap:10px;min-height:64px;border-radius:12px;background:var(--oro);color:#111;font-size:18px;font-weight:600;cursor:pointer;text-align:center;padding:12px}
 .pick input{display:none}
 label.f{display:block;font-size:14px;color:var(--mute);margin:8px 0 2px}
 input[type=text],input[type=date]{font:inherit;font-size:16px;width:100%;padding:10px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--ink);min-height:44px}
 button{font:inherit;font-size:15px;min-height:44px;padding:8px 14px;border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer}
-button.prim{background:var(--azul2);border-color:var(--azul2);color:#fff;font-weight:600}
+button.prim{background:var(--oro);border-color:var(--oro);color:#111;font-weight:600}
 button:disabled{opacity:.5}
-button:focus-visible,input:focus-visible,.pick:focus-within{outline:3px solid #f59e0b;outline-offset:2px}
+button:focus-visible,input:focus-visible,.pick:focus-within{outline:3px solid var(--rev);outline-offset:2px}
 .row2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
 .ruta{font-size:13px;color:var(--mute);margin-top:8px;word-break:break-word}
 .ruta b{color:var(--ink)}
 .list{display:grid;gap:12px}
 .card{background:var(--card);border:1px solid var(--line);border-radius:12px;overflow:hidden}
-.card.rev{border:2px solid #f59e0b}
+.card.rev{border:2px solid var(--rev)}
 .card canvas{display:block;width:100%;height:auto;background:#000}
 .ci{padding:10px 12px;display:grid;gap:8px}
 .nm{font-size:13px;color:var(--mute);word-break:break-all}
@@ -47,7 +50,7 @@ button:focus-visible,input:focus-visible,.pick:focus-within{outline:3px solid #f
 .card.rev .src{background:var(--amar);color:var(--ink);font-weight:600}
 .tg{display:flex;gap:8px;flex-wrap:wrap}
 .tg button{flex:1 1 120px}
-.tg button.on{background:var(--azul);color:#fff;border-color:var(--azul)}
+.tg button.on{background:var(--on);color:var(--onon);border-color:var(--on)}
 .warn{font-size:14px;padding:8px 10px;border-radius:8px;background:var(--amar)}
 .ok{color:var(--verde);font-weight:600}
 .bad{color:var(--rojo);font-weight:600}
@@ -61,7 +64,7 @@ button:focus-visible,input:focus-visible,.pick:focus-within{outline:3px solid #f
 .help summary{font-weight:600;cursor:pointer;min-height:32px}
 #msg{white-space:pre-line}
 .empty{text-align:center;color:var(--mute);padding:20px 8px}
-.tabs{display:flex;gap:8px;margin-bottom:12px}.tabs button{flex:1;font-weight:600}.tabs button.on{background:var(--azul);color:#fff;border-color:var(--azul)}
+.tabs{display:flex;gap:8px;margin-bottom:12px}.tabs button{flex:1;font-weight:600}.tabs button.on{background:var(--on);color:var(--onon);border-color:var(--on)}
 .pick.sec{background:var(--card);color:var(--ink);border:1px solid var(--line)}
 .gpsbox{font-size:14px;padding:10px 14px}
 .thumbs{display:flex;gap:8px;overflow-x:auto;margin:12px 0 4px}
@@ -71,7 +74,7 @@ button:focus-visible,input:focus-visible,.pick:focus-within{outline:3px solid #f
 .thumbs .th .nf{position:absolute;left:4px;bottom:4px;font-size:12px;background:rgba(0,0,0,.6);color:#fff;padding:1px 6px;border-radius:4px}
 .sug{display:grid;gap:8px}
 .sug button{display:flex;align-items:center;gap:10px;text-align:left;padding:6px 10px}
-.sug button.on{background:var(--azul);color:#fff;border-color:var(--azul)}
+.sug button.on{background:var(--on);color:var(--onon);border-color:var(--on)}
 .sug img{width:64px;height:48px;object-fit:cover;border-radius:6px;background:var(--bg);flex:0 0 auto}
 .sug .d{font-size:13px;opacity:.8}
 .qg{border-top:1px solid var(--line);padding:8px 0;display:flex;gap:8px;align-items:center}
@@ -80,8 +83,8 @@ button:focus-visible,input:focus-visible,.pick:focus-within{outline:3px solid #f
 </head>
 <body>
 <header>
-  <h1>Fotos Altavista</h1>
-  <p>Altavista OOH · fotos fechadas directo a CLIENTES</p>
+  <h1><img class="logo" src="logo-blanco.png" alt="Altavista OOH" width="179" height="38"></h1>
+  <p>Fotos fechadas directo a CLIENTES</p>
 </header>
 <main>
   <div class="tabs" role="tablist"><button id="tabCalle" role="tab">📍 Modo calle</button><button id="tabFechar" role="tab">🗓 Fechar fotos</button></div>
