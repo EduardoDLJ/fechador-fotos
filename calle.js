@@ -10,18 +10,22 @@ const NEAR = 300;       // metros: se muestran como "cerca"
 const GOODACC = 60;     // metros: precisión mínima para aprender la ubicación
 
 // ---------- pestañas ----------
+const TABS = { calle: ['modoCalle', 'tabCalle'], obs: ['modoObs', 'tabObs'], fechar: ['modoFechar', 'tabFechar'] };
 function setTab(t) {
-  document.body.classList.toggle('calle', t === 'calle');
-  $('modoCalle').style.display = t === 'calle' ? '' : 'none';
-  $('modoFechar').style.display = t === 'calle' ? 'none' : '';
-  $('tabCalle').classList.toggle('on', t === 'calle'); $('tabFechar').classList.toggle('on', t !== 'calle');
+  if (!TABS[t]) t = 'calle';
+  for (const [k, [box, tab]] of Object.entries(TABS)) {
+    document.body.classList.toggle(k, k === t);
+    $(box).style.display = k === t ? '' : 'none';
+    $(tab).classList.toggle('on', k === t);
+  }
   LSs('tab', t);
-  if (t === 'calle') startGps();
+  if (t !== 'fechar') startGps();
 }
 $('tabCalle').onclick = () => setTab('calle');
+$('tabObs').onclick = () => setTab('obs');
 $('tabFechar').onclick = () => setTab('fechar');
 const st = document.createElement('style');
-st.textContent = 'body.calle #bar{display:none!important}body:not(.calle) #barC{display:none!important}#barC{display:block}';
+st.textContent = 'body:not(.fechar) #bar{display:none!important}body:not(.calle) #barC{display:none!important}body:not(.obs) #barO{display:none!important}#barC,#barO{display:block}';
 document.head.appendChild(st);
 
 // ---------- cola guardada en el celular (IndexedDB) ----------
@@ -128,6 +132,7 @@ function thumbUrl(code) {
 // ---------- GPS ----------
 let fix = null, watching = false;
 function gpsLine() {
+  document.dispatchEvent(new Event('gps'));
   const n = Object.values(cat.puntos).filter(p => p.lat != null).length;
   const base = n ? `${n} puntos con ubicación conocida.` : 'Aún no hay puntos con ubicación: la app los aprende al subir.';
   if (!fix) { $('gpsTxt').innerHTML = (watching ? 'Buscando tu ubicación… ' : '') + base; return; }
@@ -155,27 +160,34 @@ function newPoint() {
   $('ptCod').value = ''; $('ptCli').value = '';
   $('ptRep').classList.toggle('on', cur.tipo !== 'instalacion'); $('ptIns').classList.toggle('on', cur.tipo === 'instalacion');
 }
+// Lee una foto (fecha, ubicación, si ya está fechada) y prepara su miniatura. Devuelve null si no se puede abrir.
+async function loadPhoto(f, fromCam, warn) {
+  const it = { id: ++seq, file: f, name: f.name || 'foto.jpg', stamp: true, cam: fromCam };
+  it.buf = /jpe?g/i.test(f.type) || /\.jpe?g$/i.test(it.name) ? await f.arrayBuffer() : null;
+  it.info = it.buf ? T.scanJpeg(it.buf) : { orientation: 1, dto: null };
+  const ex = it.buf ? L.parseExif(it.buf) : {};
+  if (ex.gps) it.gps = { lat: ex.gps.lat, lon: ex.gps.lon, acc: 30, src: 'foto' };
+  if (fromCam) it.date = today();
+  else if (it.info.dto) it.date = it.info.dto;
+  else { it.date = T.dateFromName(it.name) || today(); it.rev = true; }
+  if (it.info.marked) { it.stamp = false; it.why = 'ya fechada'; }
+  if (/^(arte|mapa|prueba)/i.test(it.name)) { it.stamp = false; it.why = 'arte/mapa'; }
+  try {
+    it.bmp = await createImageBitmap(f, { imageOrientation: 'from-image', resizeWidth: 480, resizeQuality: 'medium' });
+  } catch (e) {
+    try { const u = URL.createObjectURL(f); const im = new Image(); im.src = u; await im.decode(); it.bmp = im; }
+    catch (e2) { warn(/hei[cf]/i.test(f.type + it.name) ? 'Foto HEIC de iPhone: este celular no la puede abrir. Déjala aparte.' : 'No se pudo abrir ' + it.name); return null; }
+  }
+  return it;
+}
 async function addPhotos(files, fromCam) {
   if (!files.length) return;
   if (!cur) newPoint();
   $('pt').style.display = '';
   for (const f of files) {
-    const it = { id: ++seq, file: f, name: f.name || 'foto.jpg', stamp: true, cam: fromCam };
-    it.buf = /jpe?g/i.test(f.type) || /\.jpe?g$/i.test(it.name) ? await f.arrayBuffer() : null;
-    it.info = it.buf ? T.scanJpeg(it.buf) : { orientation: 1, dto: null };
-    const ex = it.buf ? L.parseExif(it.buf) : {};
-    if (ex.gps && !cur.gps) cur.gps = { lat: ex.gps.lat, lon: ex.gps.lon, acc: 30, src: 'foto' };
-    if (fromCam) it.date = today();
-    else if (it.info.dto) it.date = it.info.dto;
-    else { it.date = T.dateFromName(it.name) || today(); it.rev = true; }
-    if (it.info.marked) { it.stamp = false; it.why = 'ya fechada'; }
-    if (/^(arte|mapa|prueba)/i.test(it.name)) { it.stamp = false; it.why = 'arte/mapa'; }
-    try {
-      it.bmp = await createImageBitmap(f, { imageOrientation: 'from-image', resizeWidth: 480, resizeQuality: 'medium' });
-    } catch (e) {
-      try { const u = URL.createObjectURL(f); const im = new Image(); im.src = u; await im.decode(); it.bmp = im; }
-      catch (e2) { showC(/hei[cf]/i.test(f.type + it.name) ? 'Foto HEIC de iPhone: este celular no la puede abrir. Déjala aparte.' : 'No se pudo abrir ' + it.name, 'bad'); continue; }
-    }
+    const it = await loadPhoto(f, fromCam, t => showC(t, 'bad'));
+    if (!it) continue;
+    if (it.gps && !cur.gps) cur.gps = it.gps;
     if (!cur.fp) {
       const c = document.createElement('canvas'); c.width = 64; c.height = 48;
       const x = c.getContext('2d'); x.drawImage(it.bmp, 0, 0, 64, 48);
@@ -193,21 +205,25 @@ async function addPhotos(files, fromCam) {
 $('cam').addEventListener('change', e => { const f = [...e.target.files]; e.target.value = ''; addPhotos(f, true); });
 $('gal').addEventListener('change', e => { const f = [...e.target.files]; e.target.value = ''; addPhotos(f, false); });
 
-function drawThumbs() {
-  $('ptFotos').innerHTML = '';
-  for (const it of cur.fotos) {
+// Dibuja las miniaturas con su sello. Tocar la foto pone o quita la fecha.
+function thumbsInto(box, fotos, date, onRemove) {
+  box.innerHTML = '';
+  for (const it of fotos) {
     const w = document.createElement('div'); w.className = 'th';
     const c = document.createElement('canvas');
     const W = it.bmp.width || it.bmp.naturalWidth, H = it.bmp.height || it.bmp.naturalHeight, sc = 220 / H;
     c.width = Math.round(W * sc); c.height = 220;
     const x = c.getContext('2d'); x.drawImage(it.bmp, 0, 0, c.width, c.height);
-    if (it.stamp) T.drawStamp(x, c.width, c.height, T.stampText(cur.date));
+    if (it.stamp) T.drawStamp(x, c.width, c.height, T.stampText(date));
     w.appendChild(c);
     w.insertAdjacentHTML('beforeend', `<button aria-label="Quitar foto">✕</button><span class="nf">${it.stamp ? 'con fecha' : 'sin fecha' + (it.why ? ' (' + esc(it.why) + ')' : '')}</span>`);
-    w.querySelector('button').onclick = () => { cur.fotos = cur.fotos.filter(f => f !== it); if (!cur.fotos.length) discard(); else drawThumbs(); };
-    c.onclick = () => { it.stamp = !it.stamp; drawThumbs(); };
-    $('ptFotos').appendChild(w);
+    w.querySelector('button').onclick = () => onRemove(it);
+    c.onclick = () => { it.stamp = !it.stamp; thumbsInto(box, fotos, date, onRemove); };
+    box.appendChild(w);
   }
+}
+function drawThumbs() {
+  thumbsInto($('ptFotos'), cur.fotos, cur.date, it => { cur.fotos = cur.fotos.filter(f => f !== it); if (!cur.fotos.length) discard(); else drawThumbs(); });
 }
 
 // Sugerencias: los más cercanos; si hay varios juntos (cara A/B), ordena por parecido.
@@ -415,5 +431,5 @@ setTab(LSg('tab') || 'calle');
 drawQueue();
 if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
 if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
-window.__C = { DB, rank, learn, cat: () => cat, setFix: f => { fix = f; gpsLine(); } };
+window.__C = { DB, rank, learn, setTab, ensureFolder, loadPhoto, thumbsInto, today, iso, APPDIR, cat: () => cat, fix: () => fix, setFix: f => { fix = f; gpsLine(); } };
 }

@@ -261,8 +261,13 @@ async function doUpload(cp, code, gs) {
   btn.disabled = false; btn.textContent = 'Subir a OneDrive';
 }
 
+// Baja un archivo. Desde el navegador no sirve pedir ".../content" (Microsoft redirige y el navegador lo bloquea):
+// se usa el enlace de descarga temporal. Microsoft retira esos enlaces el 1/4/2027; de respaldo queda "contentStream".
 async function gBlob(path) {
-  const r = await fetch(GRAPH + path, { headers: { Authorization: 'Bearer ' + await token() } });
+  const it = await g('GET', path.replace(/:?\/content$/, ''));
+  const url = it['@microsoft.graph.downloadUrl'];
+  if (url) try { const r = await fetch(url, { cache: 'no-store' }); if (r.ok) return await r.blob(); } catch (e) { /* probar el respaldo */ }
+  const r = await fetch(GRAPH.replace('/v1.0', '/beta') + `/drives/${root.drive}/items/${it.id}/contentStream`, { headers: { Authorization: 'Bearer ' + await token() }, cache: 'no-store' });
   if (!r.ok) { const e = new Error('Error ' + r.status); e.status = r.status; throw e; }
   return r.blob();
 }

@@ -30,7 +30,7 @@ main{max-width:760px;margin:0 auto;padding:14px max(4vw,12px) 120px}
 .pick{display:flex;align-items:center;justify-content:center;gap:10px;min-height:64px;border-radius:12px;background:var(--oro);color:#111;font-size:18px;font-weight:600;cursor:pointer;text-align:center;padding:12px}
 .pick input{display:none}
 label.f{display:block;font-size:14px;color:var(--mute);margin:8px 0 2px}
-input[type=text],input[type=date]{font:inherit;font-size:16px;width:100%;padding:10px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--ink);min-height:44px}
+input[type=text],input[type=date],textarea,select{font:inherit;font-size:16px;width:100%;padding:10px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--ink);min-height:44px}
 button{font:inherit;font-size:15px;min-height:44px;padding:8px 14px;border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer}
 button.prim{background:var(--oro);border-color:var(--oro);color:#111;font-weight:600}
 button:disabled{opacity:.5}
@@ -64,7 +64,7 @@ button:focus-visible,input:focus-visible,.pick:focus-within{outline:3px solid va
 .help summary{font-weight:600;cursor:pointer;min-height:32px}
 #msg{white-space:pre-line}
 .empty{text-align:center;color:var(--mute);padding:20px 8px}
-.tabs{display:flex;gap:8px;margin-bottom:12px}.tabs button{flex:1;font-weight:600}.tabs button.on{background:var(--on);color:var(--onon);border-color:var(--on)}
+.tabs{display:flex;gap:8px;margin-bottom:12px}.tabs button{flex:1 1 0;font-weight:600;padding:8px 6px;line-height:1.25}.tabs button.on{background:var(--on);color:var(--onon);border-color:var(--on)}
 .pick.sec{background:var(--card);color:var(--ink);border:1px solid var(--line)}
 .gpsbox{font-size:14px;padding:10px 14px}
 .thumbs{display:flex;gap:8px;overflow-x:auto;margin:12px 0 4px}
@@ -78,6 +78,10 @@ button:focus-visible,input:focus-visible,.pick:focus-within{outline:3px solid va
 .sug img{width:64px;height:48px;object-fit:cover;border-radius:6px;background:var(--bg);flex:0 0 auto}
 .sug .d{font-size:13px;opacity:.8}
 .qg{border-top:1px solid var(--line);padding:8px 0;display:flex;gap:8px;align-items:center}
+.chips{display:flex;flex-wrap:wrap;gap:8px}.chips button{text-align:left}.chips button.on{background:var(--on);color:var(--onon);border-color:var(--on)}
+textarea{min-height:84px;resize:vertical}
+.oi{border-top:1px solid var(--line);padding:10px 0}.oi.fin{opacity:.65}.oi .tg{margin-top:6px}.oi .tg button{flex:0 1 auto;min-height:40px;padding:4px 12px}
+.oi .fo{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}.oi .fo img{height:150px;border-radius:8px;display:block}
 .qg div{flex:1}.qg button{min-height:36px;padding:4px 10px}
 </style>
 </head>
@@ -87,7 +91,7 @@ button:focus-visible,input:focus-visible,.pick:focus-within{outline:3px solid va
   <p>Fotos fechadas directo a CLIENTES</p>
 </header>
 <main>
-  <div class="tabs" role="tablist"><button id="tabCalle" role="tab">📍 Modo calle</button><button id="tabFechar" role="tab">🗓 Fechar fotos</button></div>
+  <div class="tabs" role="tablist"><button id="tabCalle" role="tab">📍 Modo calle</button><button id="tabObs" role="tab">📝 Observa&shy;ciones</button><button id="tabFechar" role="tab">🗓 Fechar fotos</button></div>
   <div class="box" id="acct">
     <div id="acctTxt">Conectando con tu cuenta de Altavista…</div>
     <div class="tg" style="margin-top:8px"><button id="login" class="prim" style="display:none">Entrar con mi cuenta de Altavista</button><button id="logout" style="display:none">Salir</button></div>
@@ -150,6 +154,7 @@ button:focus-visible,input:focus-visible,.pick:focus-within{outline:3px solid va
           <div><label class="f">Tipo</label><div class="tg"><button id="ptRep" class="on">Reporte</button><button id="ptIns">Instalación</button></div></div>
         </div>
         <div class="ruta" id="ptRuta"></div>
+        <button id="ptObs" style="width:100%;margin-top:10px">📝 Anotar una observación de este elemento</button>
         <div class="tg" style="margin-top:10px"><button id="ptCancel">Descartar</button><button class="prim" id="ptOk" style="flex:2 1 160px">✓ OK, guardar en la cola</button></div>
       </div>
     </div>
@@ -169,10 +174,55 @@ button:focus-visible,input:focus-visible,.pick:focus-within{outline:3px solid va
       <p>Cada vez que se sube un punto, la app aprende su ubicación para la próxima vez, y la comparte con todos los que usan la app.</p>
     </details>
   </div>
+  <div id="modoObs" style="display:none">
+    <div class="box">
+      <label class="f" style="margin-top:0">1. ¿Qué elemento es?</label>
+      <div class="sug" id="obSug"></div>
+      <label class="f" for="obCod">Código</label>
+      <input type="text" id="obCod" list="codList" placeholder="Ej.: TRU-310-A" autocomplete="off">
+      <label class="f" style="margin-top:14px">2. ¿Qué observaste?</label>
+      <div class="chips" id="obTipos"></div>
+      <div id="obNuevo" style="display:none;margin-top:8px">
+        <label class="f" for="obNuevoTxt">Nombre del nuevo tipo</label>
+        <div class="dl"><input type="text" id="obNuevoTxt" maxlength="60" placeholder="Ej.: Grafiti" autocomplete="off"><button id="obNuevoOk" class="prim">Agregar</button></div>
+        <div class="ruta">Queda en la lista para todos los que usan la app. Para quitar un tipo, tócalo y luego toca «Quitar este tipo».</div>
+        <button id="obQuitar" style="margin-top:8px;display:none">Quitar este tipo de la lista</button>
+      </div>
+      <div id="obDet" class="chips" style="margin-top:10px;display:none"></div>
+      <label class="f" for="obNota" style="margin-top:14px">3. Detalle (opcional)</label>
+      <textarea id="obNota" maxlength="1000" placeholder="Ej.: panel nuevo a 50 m, en la acera de enfrente"></textarea>
+      <label class="f" style="margin-top:14px">4. Fotos de la observación</label>
+      <div class="tg">
+        <label class="pick" style="flex:2 1 180px">📷 Tomar foto<input type="file" id="obCam" accept="image/*" capture="environment"></label>
+        <label class="pick sec" style="flex:1 1 120px">🖼 Galería<input type="file" id="obGal" accept="image/*,.heic,.heif" multiple></label>
+      </div>
+      <div class="thumbs" id="obFotos"></div>
+      <label class="f" for="obFecha">Fecha</label><input type="date" id="obFecha">
+      <div class="ruta" id="obRev"></div>
+      <div class="tg" style="margin-top:12px"><button id="obLimpiar">Limpiar</button><button class="prim" id="obOk" style="flex:2 1 160px">✓ Guardar observación</button></div>
+    </div>
+    <div id="msgO" class="box" style="display:none"></div>
+    <div class="box"><b>En espera de subir</b><div id="obCola" class="ruta"></div></div>
+    <div class="box">
+      <b>Observaciones registradas</b>
+      <div class="ruta" id="obEstado"></div>
+      <div class="row2">
+        <div><label class="f" for="obBus">Buscar</label><input type="text" id="obBus" placeholder="Código o texto" autocomplete="off"></div>
+        <div><label class="f" for="obFil">Tipo</label><select id="obFil"></select></div>
+      </div>
+      <div class="tg" style="margin:10px 0"><button id="obVer">Ver también las cerradas</button><button id="obXls">Descargar en Excel</button></div>
+      <div id="obLista"></div>
+    </div>
+  </div>
 </main>
 <div class="bar" id="barC"><div class="in">
   <div class="cnt" id="cntC"></div>
   <button class="prim" id="subirTodo" style="flex:1 1 100%">SUBIR TODO</button>
+</div></div>
+
+<div class="bar" id="barO"><div class="in">
+  <div class="cnt" id="cntO"></div>
+  <button class="prim" id="obSubir" style="flex:1 1 100%">SUBIR OBSERVACIONES</button>
 </div></div>
 
 <div class="bar" id="bar"><div class="in">
@@ -508,5 +558,6 @@ window.__t={makeStamped,stampText,drawStamp,dateFromName,scanJpeg,finishJpeg,mak
 </script>
 <script src="graph.js"></script>
 <script src="calle.js"></script>
+<script src="observaciones.js"></script>
 </body>
 </html>
