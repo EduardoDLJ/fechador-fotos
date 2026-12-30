@@ -4,6 +4,9 @@ App web para fechar y ordenar fotos de campo desde el celular y guardarlas direc
 
 Dirección: https://eduardodlj.github.io/fechador-fotos/
 
+## Observaciones
+La pestaña **Observaciones** anota lo que se ve en cada elemento (competencia, árboles, deterioro, iluminación…), con fotos. Funciona sin señal y luego se sube a `OPERACIONES\APP CAMPO\OBSERVACIONES\CÓDIGO`. La lista compartida y los tipos agregados están en `OPERACIONES\APP CAMPO\observaciones.json` (no borrar).
+
 ## Para que funcione
 Abrir `config.js` y pegar los dos datos del registro de la app en Microsoft Entra:
 - `clientId`: "Id. de aplicación (cliente)"
