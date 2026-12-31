@@ -410,6 +410,7 @@ $('allToday').addEventListener('click',()=>{$('allDate').value=iso(today());setA
 // ---------- ruta sugerida ----------
 function cleanCode(s){return s.normalize('NFD').replace(/[̀-ͯ]/g,'').toUpperCase().replace(/\s+/g,'-').replace(/[^A-Z0-9-]/g,'').replace(/-+/g,'-').replace(/^-|-$/g,'')}
 function cleanCli(s){return s.toUpperCase().replace(/[<>:"/\\|?*]/g,' ').replace(/\s+/g,' ').trim()}
+function carpAnio(y){if(window.__G)return __G.yearPrefix(y);const f=L.yearFolder([],y);return f?f+' \\ ':''}
 function update(){
   const ok=items.filter(i=>i.state!=='bad');
   const n=ok.filter(i=>i.stamp).length;
@@ -424,8 +425,8 @@ function update(){
   if(/^DONOFRIO$/.test(cli))w='El nombre correcto es "D\'ONOFRIO" (va dentro de NESTLÉ). ';
   if(/^CULQUI$/.test(cli))w='El nombre correcto es "CULQI". ';
   if(/^(JUEVES DE ENTEL|ENTEL .+)$/.test(cli))w='Las campañas de ENTEL van dentro de ENTEL. ';
-  const ruta=d=>window.__tipo==='instalacion'?`CLIENTES \\ ${cli||'CLIENTE'} \\ ${d.m}. ${MESES[d.m-1]} \\ REPORTE FOTOGRAFICO \\ INSTALACIONES \\ ${cod||'CÓDIGO'}`:`CLIENTES \\ ${cli||'CLIENTE'} \\ ${d.m}. ${MESES[d.m-1]} \\ REPORTE FOTOGRAFICO \\ ${ddmm(d)} - ${cod||'CÓDIGO'}`;
-  $('ruta').innerHTML=(w?`<span class="bad">${esc(w)}</span><br>`:'')+(days.length?'Van en:<br>'+days.map(s=>'<b>'+esc(ruta(fromIso(s)))+'</b>').join('<br>'):'Van en: <b>'+esc(ruta({d:new Date().getDate(),m:new Date().getMonth()+1,y:2026}))+'</b>');
+  const ruta=d=>window.__tipo==='instalacion'?`CLIENTES \\ ${carpAnio(d.y)}${cli||'CLIENTE'} \\ ${d.m}. ${MESES[d.m-1]} \\ REPORTE FOTOGRAFICO \\ INSTALACIONES \\ ${cod||'CÓDIGO'}`:`CLIENTES \\ ${carpAnio(d.y)}${cli||'CLIENTE'} \\ ${d.m}. ${MESES[d.m-1]} \\ REPORTE FOTOGRAFICO \\ ${ddmm(d)} - ${cod||'CÓDIGO'}`;
+  $('ruta').innerHTML=(w?`<span class="bad">${esc(w)}</span><br>`:'')+(days.length?'Van en:<br>'+days.map(s=>'<b>'+esc(ruta(fromIso(s)))+'</b>').join('<br>'):'Van en: <b>'+esc(ruta({d:new Date().getDate(),m:new Date().getMonth()+1,y:new Date().getFullYear()}))+'</b>');
 }
 $('cli').addEventListener('input',update);$('cod').addEventListener('input',update);
 try{$('cli').value=localStorage.getItem('fechador-cli')||'';$('cod').value=localStorage.getItem('fechador-cod')||''}catch(e){}
@@ -493,7 +494,7 @@ function rutasTexto(list){
   const cli=cleanCli($('cli').value),cod=cleanCode($('cod').value);
   if(!cli&&!cod)return '';
   const days=[...new Set(list.map(x=>iso(x.date)))].sort().map(fromIso);
-  return '\n\nDéjalas en OneDrive en:\n'+days.map(d=>`CLIENTES \\ ${cli||'CLIENTE'} \\ ${d.m}. ${MESES[d.m-1]} \\ REPORTE FOTOGRAFICO \\ ${ddmm(d)} - ${cod||'CÓDIGO'}`).join('\n');
+  return '\n\nDéjalas en OneDrive en:\n'+days.map(d=>`CLIENTES \\ ${carpAnio(d.y)}${cli||'CLIENTE'} \\ ${d.m}. ${MESES[d.m-1]} \\ REPORTE FOTOGRAFICO \\ ${ddmm(d)} - ${cod||'CÓDIGO'}`).join('\n');
 }
 function markDone(files){regAdd(files.filter(f=>f.it.stamp).map(f=>keyOf(f.name,f.blob.size)));files.forEach(f=>{f.it.state='ok';renderCard(f.it)})}
 const wait=ms=>new Promise(r=>setTimeout(r,ms));

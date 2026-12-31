@@ -278,6 +278,7 @@ $('ptRep').onclick = () => { cur.tipo = 'reporte'; LSs('ctipo', 'reporte'); $('p
 $('ptIns').onclick = () => { cur.tipo = 'instalacion'; LSs('ctipo', 'instalacion'); $('ptIns').classList.add('on'); $('ptRep').classList.remove('on'); ruta(); };
 function rutaTxt(cli, code, d, tipo) {
   const m = `${d.m}. ${L.MESES[d.m - 1]}`;
+  cli = G.yearPrefix(d.y) + cli;
   return tipo === 'instalacion' ? `${cli} \\ ${m} \\ REPORTE FOTOGRAFICO \\ INSTALACIONES \\ ${code}` : `${cli} \\ ${m} \\ REPORTE FOTOGRAFICO \\ ${L.ddmm(d)} - ${code}`;
 }
 function ruta() {
