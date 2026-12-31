@@ -248,6 +248,25 @@ const L = (() => {
     return list.sort((a, b) => a.label.localeCompare(b.label, 'es'));
   }
 
+  // ---- Carpeta del año ----
+  // Desde 2027 la ruta es CLIENTES \ 2027 \ CLIENTE...; lo de 2026 está directo en CLIENTES (o en "2026" si algún día se crea esa carpeta).
+  const FIRST_YEAR = 2027;
+  function yearOf(name) { const m = /^(?:ANO )?(20\d{2})$/.exec(norm(name)); return m ? +m[1] : null; }
+  function findYearFolder(names, y) { return names.find(n => norm(n) === String(y)) || names.find(n => yearOf(n) === y) || null; }
+  // Carpeta del año que va antes del cliente: la que ya existe, la que toca crear, o null si va directo en CLIENTES.
+  function yearFolder(names, y) { return findYearFolder(names, y) || (y >= FIRST_YEAR ? String(y) : null); }
+  // Une los clientes de CLIENTES y de cada carpeta de año, sin repetir. groups: [{top:[...], subs:{GLOBAL:[...]}}]
+  function mergeClients(groups) {
+    const top = [], subs = {};
+    const add = (list, n) => findSameName(list, n) || (list.push(n), n);
+    for (const g of groups) for (const t of g.top) {
+      if (yearOf(t)) continue;
+      const name = add(top, t);
+      if (isAgency(t)) { subs[name] = subs[name] || []; for (const b of (g.subs[t] || [])) add(subs[name], b); }
+    }
+    return buildClientList(top, subs);
+  }
+
   // Avisos de nombres correctos según las reglas.
   function nameWarning(name, parent) {
     const c = compact(name);
@@ -427,6 +446,7 @@ const L = (() => {
   }
   // De una ruta dentro de CLIENTES saca cliente y código: ['GLOBAL','VIALE','11. NOVIEMBRE','REPORTE FOTOGRAFICO','0711 - TRU-310-A', ...]
   function refFromPath(segs) {
+    if (segs.length && yearOf(segs[0])) segs = segs.slice(1); // CLIENTES \ 2027 \ ...
     let ci = -1, code = null;
     for (let i = 0; i < segs.length; i++) {
       const c = compact(segs[i]);
@@ -445,7 +465,7 @@ const L = (() => {
   return { MARK, addMarker, detectStamp, fingerprint, similarity, suggest, confidence, gpsMeters, refFromPath, MESES, norm, compact, pad2, isValidDate, dateFromFilename, parseExif, decideDate,
     stampText, ddmm, monthFolderName, isoDate, fromIso, monthOf, findMonthFolder, isReporteName,
     findReporteFolder, findInstalacionesFolder, findDDMMFolder, findSameName, normalizeCode,
-    looksLikeCode, safeFolderName, isAgency, isBrandFolder, buildClientList, nameWarning,
+    looksLikeCode, safeFolderName, isAgency, isBrandFolder, buildClientList, yearOf, findYearFolder, yearFolder, mergeClients, nameWarning,
     csvRow, outputName, kindOf };
 })();
 if (typeof module !== 'undefined') module.exports = L;

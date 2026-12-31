@@ -7,7 +7,7 @@ const GRAPH = 'https://graph.microsoft.com/v1.0';
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const LS = { get: k => { try { return JSON.parse(localStorage.getItem('fechador-' + k)); } catch (e) { return null; } },
              set: (k, v) => { try { localStorage.setItem('fechador-' + k, JSON.stringify(v)); } catch (e) {} } };
-let msal = null, account = null, root = LS.get('clientes'), clients = [];
+let msal = null, account = null, root = LS.get('clientes'), clients = [], topNames = [];
 window.__tipo = 'reporte';
 function fixCode(v) { let c = L.normalizeCode(v); const m = /^([A-Z]{3})-?(\d{2,4})-?([A-Z])?$/.exec(c); return m ? m[1] + '-' + m[2] + (m[3] ? '-' + m[3] : '') : c; }
 $('cod').addEventListener('change', () => { $('cod').value = fixCode($('cod').value); T.update(); });
@@ -108,10 +108,17 @@ async function children(drive, id) {
   return out;
 }
 async function loadClients() {
-  const top = (await children(root.drive, root.id)).filter(x => x.folder);
-  const subs = {};
-  for (const t of top) if (L.isAgency(t.name)) subs[t.name] = (await children(root.drive, t.id)).filter(x => x.folder).map(x => x.name);
-  clients = L.buildClientList(top.map(x => x.name), subs);
+  const dirs = async id => (await children(root.drive, id)).filter(x => x.folder);
+  const group = async list => {
+    const subs = {};
+    for (const t of list) if (L.isAgency(t.name)) subs[t.name] = (await dirs(t.id)).map(x => x.name);
+    return { top: list.map(x => x.name), subs };
+  };
+  // La lista junta los clientes de siempre (directo en CLIENTES) con los de cada carpeta de año (2027, …).
+  const top = await dirs(root.id), groups = [await group(top)];
+  for (const t of top) if (L.yearOf(t.name)) groups.push(await group(await dirs(t.id)));
+  topNames = top.map(x => x.name);
+  clients = L.mergeClients(groups);
   $('cliList').innerHTML = clients.map(c => `<option value="${esc(c.label)}">`).join('');
   document.dispatchEvent(new Event('clientes-listos'));
 }
@@ -142,6 +149,9 @@ async function resolve(cp, code, date, create, tipo) {
     }
     st.segs.push(name); st.nuevas.push(st.segs.join(' \\ ')); return [];
   };
+  // El año sale de la fecha de la foto: una de diciembre de 2026 subida en enero va con las de 2026.
+  const year = L.yearFolder((await children(root.drive, root.id)).filter(x => x.folder).map(x => x.name), date.y);
+  if (year) await step(ds => L.findYearFolder(ds, date.y), year);
   for (const s of cp) await step(ds => L.findSameName(ds, s), s);
   await step(ds => L.findMonthFolder(ds, date.m), L.monthFolderName(date.m));
   if (tipo === 'instalacion') {
@@ -189,7 +199,7 @@ async function put(parentId, name, blob) {
 function groups() {
   const list = T.items().filter(i => i.state !== 'bad' && i.state !== 'ok');
   const by = {};
-  for (const it of list) { const k = window.__tipo === 'instalacion' ? 'inst' : L.isoDate(it.date); (by[k] = by[k] || []).push(it); }
+  for (const it of list) { const k = window.__tipo === 'instalacion' ? it.date.y + '-' + L.pad2(it.date.m) : L.isoDate(it.date); (by[k] = by[k] || []).push(it); }
   return Object.keys(by).sort().map(k => ({ key: k, date: by[k][0].date, items: by[k] }));
 }
 function modalBox(html, onOk) {
@@ -275,7 +285,9 @@ async function opsFolder() {
   if (!root.parent) { const it = await g('GET', `/drives/${root.drive}/items/${root.id}?$select=id,parentReference`); root.parent = it.parentReference.id; LS.set('clientes', root); }
   return root.parent;
 }
-window.__G = { ready, g, gBlob, children, resolve, put, exists, clientPath, fixCode, opsFolder,
+// Para mostrar la ruta: "2027 \\ " o nada si las fotos de ese año van directo en CLIENTES.
+function yearPrefix(y) { const f = L.yearFolder(topNames, y); return f ? f + ' \\ ' : ''; }
+window.__G = { yearPrefix, ready, g, gBlob, children, resolve, put, exists, clientPath, fixCode, opsFolder,
   clients: () => clients, root: () => root, user: () => account && account.username };
 init().catch(e => acct('<span class="bad">' + esc(e.message) + '</span>'));
 }
